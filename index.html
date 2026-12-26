@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Foody</title>
+<meta name="claude:search" content="Foody is a pantry, recipe, budget and meal tracking app. Tick a saved recipe to deduct ingredients and log macros on a calendar, check what you can cook, and ask for recipe ideas. Deepslate and copper theme.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f1ede6;--card:#fcfaf6;--ink:#353d44;--mute:#68727a;--line:#d9d0c3;--cu:#8f3d16;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111114;--card:#202024;--ink:#ece8e4;--mute:#aaa8ad;--line:#45454c;--cu:#b55a27;--on:#fff;--tex:var(--brick)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111114;--card:#202024;--ink:#ece8e4;--mute:#aaa8ad;--line:#45454c;--cu:#b55a27;--on:#fff;--tex:var(--brick)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--tex,none) 0 0/128px var(--bg);image-rendering:pixelated;min-height:100vh;color:var(--ink);font:15px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:18px 16px 100px}
+h1{margin:0 0 10px;color:var(--cu)}h3{margin:0}
+nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:600px;margin:auto;display:flex;gap:2px;padding:5px;background:var(--card);border-radius:999px;box-shadow:0 6px 24px #0004;z-index:5}nav button{flex:1;padding:10px 0;font-size:13px}
+button,input,select,textarea{font:inherit;color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent);border:0;border-radius:14px;padding:10px 12px;max-width:100%;transition:background .25s,color .25s,transform .15s}
+select option{background:var(--card)}
+button{cursor:pointer;border-radius:999px;padding:9px 15px}button:active{transform:scale(.95)}
+:focus-visible{outline:2px solid var(--cu);outline-offset:2px}
+nav button{background:transparent}
+.go,nav .on{background:var(--cu);color:var(--on)}
+.c{background:var(--card);border-radius:22px;padding:18px;margin:12px 0;box-shadow:0 2px 14px #0000001a}
+.c button{margin-top:8px}.c label{margin:6px 0}
+.r{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+small{color:var(--mute);display:block}
+textarea{width:100%;min-height:80px}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.g>*{width:100%;min-width:0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;padding:12px}.c.cal button{margin:0;padding:8px 0;background:transparent}.c.cal .go{background:var(--cu)}.c.cal .has{box-shadow:inset 0 0 0 2px var(--cu)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--cu)}
+input[data-made]{appearance:none;width:48px;height:28px;margin:0;padding:3px;border-radius:999px;background:var(--line);cursor:pointer}
+input[data-made]::before{content:'';display:block;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0005;transition:transform .25s}
+input[data-made]:checked{background:var(--cu)}input[data-made]:checked::before{transform:translateX(20px)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+@media(prefers-reduced-motion:reduce){*,*::before,::view-transition-old(root),::view-transition-new(root){transition:none!important;animation:none!important}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#123019">
+</head>
+<body>
+<main><h1>Foody</h1><nav></nav><p id="msg" role="status"></p><div id="v"></div></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const I=(id,name,unit,pq,price,stock,p,c,f)=>({id,name,unit,pq,price,stock,p,c,f});
+let S={items:[],recipes:[],log:[],budget:500};
+try{S=JSON.parse(localStorage.foody)||S}catch(e){}
+const cv=document.createElement('canvas');cv.width=cv.height=32;const g=cv.getContext('2d');
+for(let y=0;y<32;y++)for(let x=0;x<32;x++){const bx=(x+(y>>3&1)*8)%16,n=(x*7+y*13+x*y*5)%6,v=y%8==7||bx==15?8:(y%8==0||bx==0?40:26)+n*2;g.fillStyle=`rgb(${v},${v},${v+3})`;g.fillRect(x,y,1,1)}
+document.documentElement.style.setProperty('--brick',`url(${cv.toDataURL()})`);
+const save=()=>{try{localStorage.foody=JSON.stringify(S)}catch(e){say('This browser blocked saving.')}};
+const say=t=>$('#msg').textContent=t;
+let tab='Recipes',date=day(),month=date.slice(0,7),open=0,edit=0;
+const item=id=>S.items.find(i=>i.id==id);
+const per=i=>i.unit=='g'||i.unit=='ml'?100:1;
+const sum=(ing,k)=>ing.reduce((t,[id,q])=>{const i=item(id);return t+(i?(k=='cost'?i.price/i.pq*q:i[k]*q/per(i)):0)},0);
+const short=ing=>ing.filter(([id,q])=>!item(id)||item(id).stock<q).map(([id,q])=>item(id)?`${+(q-item(id).stock).toFixed(1)} ${item(id).unit} ${item(id).name}`:'a removed item');
+const macros=ing=>`P ${sum(ing,'p').toFixed(0)} g, C ${sum(ing,'c').toFixed(0)} g, F ${sum(ing,'f').toFixed(0)} g, ₹${sum(ing,'cost').toFixed(0)}`;
+const verdict=ing=>short(ing).length?'Short of '+short(ing).join(', '):'You can make this now';
+const V={
+Recipes:()=>`<div class="r"><label>Made on <input type="date" id="d" value="${date}"></label></div>`+(S.recipes.length?'':'<div class="c">No recipes yet. Add your ingredients in Pantry, then import a recipe or get suggestions in Ideas.</div>')+S.recipes.map(r=>`<div class="c"><div class="r"><h3>${esc(r.name)}</h3><label class="r">Made <input type="checkbox" data-made="${r.id}" ${S.log.some(l=>l.rid==r.id&&l.date==date)?'checked':''}></label></div><small>${macros(r.ing)}</small><button data-a="open" data-id="${r.id}">Check ingredients</button>${open==r.id?r.ing.map(([id,q],n)=>`<label class="r"><span>${q} ${esc(item(id)?.unit)} ${esc(item(id)?.name||'removed item')}</span><input type="checkbox" data-has="${n}" ${item(id)?.stock>=q?'checked':''}></label>`).join('')+`<p id="vd"><b>${esc(verdict(r.ing))}</b></p><p>${esc(r.steps)}</p>`:''}</div>`).join('')+`<div class="c"><h3>Add recipe</h3><input id="rn" placeholder="Name"> <input id="rt" placeholder="Category, e.g. milkshake">${S.items.map(i=>`<label class="r"><span>${esc(i.name)} (${i.unit})</span><input type="number" min="0" step="any" data-q="${i.id}" style="width:90px"></label>`).join('')||'<p>Add ingredients in Pantry first.</p>'}<textarea id="rs" placeholder="Steps"></textarea><button class="go" data-a="recipe">Save recipe</button></div>`,
+Pantry:()=>{const e=item(edit)||{};const F=(k,l,t='number')=>`<label><small>${l}</small><input id="f_${k}" type="${t}" step="any" value="${esc(e[k]??'')}" style="width:100%"></label>`;return S.items.map(i=>`<div class="c r"><span><b>${esc(i.name)}</b><small>${+i.stock.toFixed(1)} ${i.unit} left, ₹${i.price} per ${i.pq} ${i.unit}</small></span><span><button data-a="pack" data-id="${i.id}">Add pack</button> <button data-a="edit" data-id="${i.id}">Edit</button></span></div>`).join('')+`<div class="c"><h3>${e.id?'Edit item':'Add item'}</h3><div class="g">${F('name','Name','text')}<label><small>Unit</small><select id="f_unit">${['g','ml','pc','tbsp'].map(u=>`<option ${e.unit==u?'selected':''}>${u}</option>`).join('')}</select></label>${F('pq','Quantity per pack')}${F('price','Cost per pack (₹)')}${F('stock','In stock now')}${F('p','Protein (g)')}${F('c','Carbs (g)')}${F('f','Fats (g)')}</div><small>Macros are per 100 g or ml, or per 1 pc or tbsp.</small><button class="go" data-a="item">Save item</button></div>`},
+Calendar:()=>{const [y,m]=month.split('-').map(Number),pad=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate(),L=S.log.filter(l=>l.date==date);return `<input type="month" id="m" value="${month}"><div class="cal c">${['S','M','T','W','T','F','S'].map(x=>`<small>${x}</small>`).join('')}${'<span></span>'.repeat(pad)}${[...Array(n)].map((_,i)=>{const d=month+'-'+String(i+1).padStart(2,'0');return `<button data-a="day" data-id="${d}" class="${d==date?'go':''} ${S.log.some(l=>l.date==d)?'has':''}">${i+1}</button>`}).join('')}</div><h3>${date}</h3>`+(L.map(l=>`<div class="c"><input data-name="${l.id}" value="${esc(l.name)}" aria-label="Meal name"><small>${esc(l.time)}: ${esc(l.used)}<br>${l.macros}</small><button data-a="again" data-id="${l.id}">Can I make it again?</button></div>`).join('')||'<p>No meals yet. Tick a recipe to log one.</p>')},
+Ideas:()=>{const ok=S.recipes.filter(r=>!short(r.ing).length);return `<div class="c"><h3>You can make now</h3>${ok.map(r=>`<p>${esc(r.name)}</p>`).join('')||'<p>Nothing yet. Restock your pantry or add a recipe.</p>'}</div>`},
+Budget:()=>`<label>Budget ₹ <input id="b" type="number" value="${S.budget}"></label><br><br><input id="q" placeholder="Filter: chicken, milkshake, soya" style="width:100%">`+S.recipes.map(r=>{const c=sum(r.ing,'cost'),stock=Math.min(...r.ing.map(([id,q])=>Math.floor((item(id)?.stock||0)/q)));return `<div class="c" data-f="${esc((r.name+' '+r.tag).toLowerCase())}"><h3>${esc(r.name)}</h3><small>₹${c.toFixed(0)} each</small><b>${c?Math.floor(S.budget/c)+' times':'Add prices'}</b> on this budget, ${stock} from current stock</div>`}).join('')};
+function draw(){$('nav').innerHTML=Object.keys(V).map(k=>`<button data-tab="${k}" class="${k==tab?'on':''}">${k}</button>`).join('');$('#v').innerHTML=V[tab]()}
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const {a,id,tab:t}=b.dataset;say('');
+if(t){tab=t;edit=0}
+if(a=='open')open=open==id?0:+id;
+if(a=='pack'){const i=item(id);i.stock+=i.pq;save()}
+if(a=='edit')edit=+id;
+if(a=='item'){const g=k=>$('#f_'+k).value,o={id:edit||Date.now(),name:g('name').trim(),unit:g('unit')};for(const k of ['pq','price','stock','p','c','f'])o[k]=Math.max(0,+g(k)||0);if(!o.name||!o.pq)return say('Add a name and the quantity per pack.');edit?Object.assign(item(edit),o):S.items.push(o);edit=0;save()}
+if(a=='recipe'){const name=$('#rn').value.trim(),ing=[...document.querySelectorAll('[data-q]')].filter(x=>+x.value>0).map(x=>[+x.dataset.q,+x.value]);if(!name||!ing.length)return say('Add a name and at least one quantity.');S.recipes.push({id:Date.now(),name,tag:$('#rt').value,ing,steps:$('#rs').value});save()}
+if(a=='day')date=id;
+if(a=='again'){const l=S.log.find(x=>x.id==id);return say(verdict(l.ing))}
+const show=()=>{draw();if(t)scrollTo(0,0);if(a=='edit')$('#f_name').focus()};t&&document.startViewTransition?document.startViewTransition(show):show()};
+document.onchange=e=>{const t=e.target,d=t.dataset;
+if(t.id=='d')date=t.value||day();
+else if(t.id=='m'){month=t.value||month;date=month+'-01'}
+else if(t.id=='b'){S.budget=+t.value||0;save()}
+else if(d.name){S.log.find(l=>l.id==d.name).name=t.value;return save()}
+else if(d.has){const r=S.recipes.find(r=>r.id==open),miss=r.ing.filter((x,n)=>!$(`[data-has="${n}"]`).checked).map(([id])=>item(id)?.name);$('#vd').textContent=miss.length?'Won’t work yet, missing '+miss.join(', '):'This will work';return}
+else if(d.made){const r=S.recipes.find(r=>r.id==d.made);
+if(t.checked){if(short(r.ing).length){t.checked=false;return say(verdict(r.ing))}
+S.log.push({id:Date.now(),rid:r.id,date,time:date==day()?new Date().toTimeString().slice(0,5):'Added later',name:r.name,ing:r.ing,used:r.ing.map(([id,q])=>`${q} ${item(id).unit} ${item(id).name}`).join(', '),macros:macros(r.ing)});r.ing.forEach(([id,q])=>item(id).stock-=q);say('Logged, pantry updated.')}
+else{S.log.filter(l=>l.rid==r.id&&l.date==date).forEach(l=>l.ing.forEach(([id,q])=>{if(item(id))item(id).stock+=q}));S.log=S.log.filter(l=>!(l.rid==r.id&&l.date==date));say('Removed, ingredients returned.')}save()}
+else return;month=date.slice(0,7);d.made?setTimeout(draw,260):draw()};
+document.oninput=e=>{if(e.target.id=='q')document.querySelectorAll('[data-f]').forEach(c=>c.hidden=!c.dataset.f.includes(e.target.value.toLowerCase()))};
+draw();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body>
+</html>
