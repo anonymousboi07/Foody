@@ -11,7 +11,7 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111114;--card:#202024;--ink:#ece8e4;--mute:#aaa8ad;--line:#45454c;--cu:#b55a27;--on:#fff;--tex:var(--brick)}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#111114;--card:#202024;--ink:#ece8e4;--mute:#aaa8ad;--line:#45454c;--cu:#b55a27;--on:#fff;--tex:var(--brick)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--tex,none) 0 0/128px var(--bg);image-rendering:pixelated;min-height:100vh;color:var(--ink);font:15px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+body{margin:0;background:var(--bg);min-height:100vh;color:var(--ink);font:15px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
 main{max-width:620px;margin:auto;padding:18px 16px 100px}
 h1{margin:0 0 10px;color:var(--cu)}h3{margin:0}
 nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:600px;margin:auto;display:flex;gap:2px;padding:5px;background:var(--card);border-radius:999px;box-shadow:0 6px 24px #0004;z-index:5}nav button{flex:1;padding:10px 0;font-size:13px}
@@ -48,9 +48,7 @@ const day=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().sl
 const I=(id,name,unit,pq,price,stock,p,c,f)=>({id,name,unit,pq,price,stock,p,c,f});
 let S={items:[],recipes:[],log:[],budget:500};
 try{S=JSON.parse(localStorage.foody)||S}catch(e){}
-const cv=document.createElement('canvas');cv.width=cv.height=32;const g=cv.getContext('2d');
-for(let y=0;y<32;y++)for(let x=0;x<32;x++){const bx=(x+(y>>3&1)*8)%16,n=(x*7+y*13+x*y*5)%6,v=y%8==7||bx==15?8:(y%8==0||bx==0?40:26)+n*2;g.fillStyle=`rgb(${v},${v},${v+3})`;g.fillRect(x,y,1,1)}
-document.documentElement.style.setProperty('--brick',`url(${cv.toDataURL()})`);
+
 const save=()=>{try{localStorage.foody=JSON.stringify(S)}catch(e){say('This browser blocked saving.')}};
 const say=t=>$('#msg').textContent=t;
 let tab='Recipes',date=day(),month=date.slice(0,7),open=0,edit=0;
