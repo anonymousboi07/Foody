@@ -1,1 +1,39 @@
-
+name: Build iOS app
+on:
+  workflow_dispatch:
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Copy web files
+        run: |
+          mkdir www
+          cp index.html manifest.webmanifest sw.js favicon.ico *.png www/
+      - name: Create the iOS project
+        run: |
+          rm -f package.json capacitor.config.json
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
+          echo '{"appId":"com.foody.app","appName":"Foody","webDir":"www"}' > capacitor.config.json
+          npx cap add ios
+      - name: Camera permission and icon
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Scan food labels'" $P
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Choose label photos'" $P
+          sips -s format jpeg icon-512.png --out icon.jpg
+          sips -s format png -z 1024 1024 icon.jpg --out "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
+      - name: Build unsigned IPA
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r Foody.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Foody-ipa
+          path: Foody.ipa
