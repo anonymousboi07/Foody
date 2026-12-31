@@ -177,13 +177,20 @@ const U='(kg|grams?|g|ml|litres?|l|tbsp|tablespoons?|tsp|teaspoons?|cups?|pcs?|p
 function line(x){x=x.replace(/½/g,' .5').replace(/¼/g,' .25').replace(/¾/g,' .75').replace(/(\d)\s+\./g,'$1.').replace(/(\d+)\/(\d+)/g,(_,a,b)=>+(a/b).toFixed(2)).replace(/(\d)\s*[-–]\s*\d+/,'$1').trim();
 let m=x.match(new RegExp('^([\\d.]+)\\s*(?:'+U+'\\b\\.?)?\\s*(?:of\\s+)?(.+)$','i')),q,u,name;
 if(m)[,q,u,name]=m;else if(m=x.match(new RegExp('^(.+?)[\\s:–—-]+([\\d.]+)\\s*'+U+'?$','i')))[,name,q,u]=m;else name=x;return {name,qty:+q||1,unit:u||'pc'}}
+const FOOD=('chicken breast,boneless chicken,chicken,mutton,fish,prawn,egg,paneer,tofu,soya chunk,milk,curd,yogurt,yoghurt,cream,cheese,butter,ghee,peanut butter,mayonnaise,mustard oil,olive oil,oil,bread,bun,roti,tortilla,rice,oats,maggi,pasta,noodles,atta,flour,besan,maida,sugar,jaggery,honey,salt,black pepper,pepper,turmeric,chili powder,green chili,red chili,chaat masala,garam masala,coriander powder,cumin powder,cumin,mustard seed,coriander,mint,curry leaves,spinach,ginger garlic paste,ginger,garlic,red onion,onion,tomato ketchup,tomato,potato,capsicum,carrot,cucumber,cabbage,lettuce,corn,peas,mushroom,lemon juice,lemon,lime,banana,apple,mango,almond,cashew,peanut,walnut,nuts,raisin,dates,chocolate,cocoa,coffee,whey,protein powder,soy sauce,vinegar,ketchup,chickpea,rajma,dal,lentil,water').split(',').filter(x=>x!='water');
+const frac=x=>x.replace(/½/g,' .5').replace(/¼/g,' .25').replace(/¾/g,' .75').replace(/(\d)\s+\./g,'$1.').replace(/(\d+)\/(\d+)/g,(_,a,b)=>+(a/b).toFixed(2));
+function scanFood(t){let x=frac(t.toLowerCase()).replace(/chill?(ies|i|y|is)\b/g,'chili');const got=[];
+const names=[...new Set([...FOOD,...S.items.filter(i=>!i.nw).map(i=>i.name.toLowerCase())])].sort((a,b)=>b.length-a.length);
+for(const n of names){const re=new RegExp('\\b'+n.replace(/[^a-z ]/g,'.')+'(?:es|s)?\\b','g');let m,first=null;while(m=re.exec(x)){const q=x.slice(Math.max(0,m.index-30),m.index).match(/([\d.]+)\s*(?:-?\s*inch\s*)?(kg|g|ml|l|tbsp|tsp|cups?)?\s*(?:(?:of|cloves?|slices?|large|medium|small|fresh)\s+)*$/);if(!first||!first.q)first={at:first?first.at:m.index,q:q?.[1],u:q?.[2]};x=x.slice(0,m.index)+'#'.repeat(m[0].length)+x.slice(m.index+m[0].length)}
+if(first)got.push({at:first.at,name:n,qty:+first.q||1,unit:first.u||'pc'})}
+return got.sort((a,b)=>a.at-b.at)}
 function local(t){const L=t.split('\n').map(x=>x.trim()).filter(Boolean),ING=/^\W*(ingredients|what you|you.?ll need)/i,END=/^\W*(method|instructions|steps|directions|preparation|how to)/i;
-const bare=x=>x.replace(/^[\s•▢☐·*#-]+/,'').replace(/^\d+[.)]\s+/,'').replace(/\*\*/g,'');let from=L.findIndex(x=>ING.test(bare(x))),got=[];
-if(from>=0){for(const x of L.slice(from+1)){if(END.test(bare(x)))break;const y=bare(x);if(y&&!y.endsWith(':')&&y.length<70)got.push(y)}}
-else for(const x of L){const y=bare(x),parts=y.slice(y.indexOf(':')+1).split(',');if(parts.length>2&&/\d/.test(y))got.push(...parts.map(p=>p.trim().replace(/\.$/,'')));else if(y.length<60&&!/[.!?]$/.test(y)&&(/^[\d½¼¾]/.test(y)||/\d\s*(g|ml|tbsp|tsp|cups?)$/i.test(y)||/^[•▢☐·*-]\s/.test(x)))got.push(y)}
-const first=bare(L[0]||'').replace(/:.*$/,'');return {name:first.length<60&&!ING.test(first)&&!/^\d/.test(first)?first:'New recipe',ingredients:got.map(line)}}
+const bare=x=>x.replace(/^[\s•▢☐·*#-]+/,'').replace(/^\d+[.)]\s+/,'').replace(/\*\*/g,'');const from=L.findIndex(x=>ING.test(bare(x)));let got=[];
+if(from>=0)for(const x of L.slice(from+1)){if(END.test(bare(x)))break;const y=bare(x);if(y&&!y.endsWith(':')&&y.length<70&&!/^(drain|boil|add|mix|let|and|then|cook|heat|blend|shred|serve|toast|spread)\b|\bminutes?\b/i.test(y))got.push(line(y))}
+if(!got.length)got=scanFood(t);
+const first=bare(L[0]||'').replace(/:.*$/,'');return {name:first.length<60&&!ING.test(first)&&!/^\d/.test(first)?first:'New recipe',ingredients:got}}
 async function add(){if(!txt.trim())return say('Paste a recipe first.');say('Reading…');let r;
-try{const ai=await window.claude?.use('sample');if(ai)r=await ai.json('Extract the recipe from the text. Reply only with JSON {"name":"","ingredients":[{"name":"","qty":1,"unit":"g|ml|pc|tbsp|tsp|cup|kg|l"}]}. Invent no ingredients. Text:\n'+txt)}catch(e){}
+try{const ai=await window.claude?.use('sample');if(ai)r=await ai.json('Extract the recipe from the text. Reply only with JSON {"name":"","ingredients":[{"name":"","qty":1,"unit":"g|ml|pc|tbsp|tsp|cup|kg|l"}]}. Invent no ingredients. List only foods, never actions, times or tools. Text:\n'+txt)}catch(e){}
 if(!r?.ingredients?.length)r=local(txt);
 if(!r.ingredients.length)return say('I couldn’t find ingredients. Include the ingredient list in what you paste.');
 const ing=[],check=[];r.ingredients.forEach((x,n)=>{const name=clean(String(x.name||''));if(!name)return;let q=+x.qty||1,u=String(x.unit||'pc').toLowerCase();
@@ -202,6 +209,7 @@ v.querySelectorAll('.menu').forEach(m=>{const id=m.querySelector('[data-a=redit]
 const card=m.closest('.c'),have=r.ing.filter(([x])=>item(x));
 card.querySelectorAll(':scope>label.r').forEach((l,n)=>{if(have[n])l.firstElementChild.textContent=item(have[n][0]).name});
 card.querySelectorAll('[data-has]').forEach(c=>{const g=r.ing[c.dataset.has];if(item(g[0]))c.parentElement.firstElementChild.textContent=item(g[0]).name});
+card.querySelector('[data-a=open]')?.remove();card.querySelectorAll('[data-has]').forEach(c=>c.parentElement.remove());card.querySelector('#vd')?.remove();
 const how=document.createElement('div');how.className='how';how.textContent=r.steps?.trim()||have.map(([x,q])=>`${q} ${item(x).unit} ${item(x).name}`).join('\n');m.prepend(how);
 const foot=document.createElement('div');foot.className='foot';foot.append(...m.querySelectorAll('[data-a=redit],[data-a=del]'));card.append(foot);
 r.ing.forEach(([x,q])=>{const i=item(x);if(!i)return;const ok=!i.nw&&(i.once||i.stock>=q),row=document.createElement('div');row.className='r';row.innerHTML=`<span>${esc(i.name)}<small>${ok?'✓ In pantry':i.nw||!i.stock?'✗ Not in pantry':'Not enough'}</small></span>`;
